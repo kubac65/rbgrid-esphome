@@ -155,6 +155,7 @@ external_components:
       url: https://github.com/kubac65/rbgrid-esphome.git
       ref: main
       path: esphome/components
+    refresh: always
     components: [rbgrid]
 
 rbgrid:
