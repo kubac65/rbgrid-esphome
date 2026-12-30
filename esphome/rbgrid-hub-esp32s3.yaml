@@ -67,7 +67,7 @@ logger:
   hardware_uart: UART0
 
 dashboard_import:
-  package_import_url: github://rb-amp/rbgrid-esphome/esphome/rbgrid-hub-esp32s3.yaml@v1.3.2
+  package_import_url: github://kubac65/rbgrid-esphome/esphome/rbgrid-hub-esp32s3.yaml@main
   import_full_config: false
 
 improv_serial:
@@ -102,7 +102,7 @@ ota:
 update:
   - platform: http_request
     name: Firmware         # in HA: installed / available version and an Install button
-    source: https://github.com/rb-amp/rbgrid-esphome/releases/latest/download/manifest.json
+    source: https://github.com/kubac65/rbgrid-esphome/releases/latest/download/manifest.json
     update_interval: 6h    # only checks; nothing installs without the button
 
 # hub health for HA and long runs: uptime, Wi-Fi signal, free heap, reset reason
@@ -153,8 +153,8 @@ time:
 external_components:
   - source:
       type: git
-      url: https://github.com/rb-amp/rbgrid-esphome
-      ref: v1.3.2
+      url: https://github.com/kubac65/rbgrid-esphome.git
+      ref: main
       path: esphome/components
     components: [rbgrid]
 
