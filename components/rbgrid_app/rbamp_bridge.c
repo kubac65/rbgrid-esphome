@@ -3681,7 +3681,6 @@ static esp_err_t addr_answers_byte_locked(uint8_t b, uint8_t addr, uint8_t *byte
     if (byte) *byte = x;
     return e;
 }
-static esp_err_t addr_answers_locked(uint8_t b, uint8_t addr) { return addr_answers_byte_locked(b, addr, NULL); }
 /** Identify the device at addr through the rbAmp library — the same path a module takes at join (rbamp_new +
  *  rbamp_begin_resume: the library runs the STD identity probe before any 8-bit transaction and so tells the BASIC
  *  and STD register formats apart; resume = no primer LATCH, a BASIC module keeps its accumulated window). The
@@ -3718,6 +3717,20 @@ static bool lib_identify_locked(uint8_t b, uint8_t addr, lib_ident_t *out)
     }
     rbamp_del(h);
     return ok;
+}
+/** Is a real device answering at addr? Same rule as the scan: the hub board's bus front end phantom-ACKs unowned
+ * addresses with a 1-byte read of 0xFF while an STD module is on the bus, so only real data (not 0xFF) or a library
+ * identity counts. Bus held by the caller. */
+static bool addr_occupied_locked(uint8_t b, uint8_t addr)
+{
+    uint8_t byte = 0xFF;
+    if (addr_answers_byte_locked(b, addr, &byte) != ESP_OK) return false;
+    if (byte != 0xFF) return true;
+    if (addr >= 0x50 && addr <= 0x5F) {
+        lib_ident_t id;
+        return lib_identify_locked(b, addr, &id);
+    }
+    return false;
 }
 /** Raw BASIC register read at an address the hub does not own yet (8-bit register pointer). Bus held by the caller. */
 static esp_err_t raw_basic_read_locked(uint8_t b, uint8_t addr, uint8_t reg, uint8_t *buf, size_t n)
@@ -3872,10 +3885,10 @@ esp_err_t rbamp_bridge_i2c_add(uint8_t b, uint8_t addr, int *m_out, char *why, s
     if (s_cfg.module_count >= RBAMP_MAX_MODULES) { snprintf(why, wn, "module limit %u reached", RBAMP_MAX_MODULES); return ESP_ERR_NO_MEM; }
     lib_ident_t id;
     bus_take();
-    esp_err_t e = addr_answers_locked(b, addr);
-    const bool is_rbamp = (e == ESP_OK) && lib_identify_locked(b, addr, &id);   /* the library tells BASIC / STD apart */
+    const bool occupied = addr_occupied_locked(b, addr);
+    const bool is_rbamp = occupied && lib_identify_locked(b, addr, &id);   /* the library tells BASIC / STD apart */
     bus_give();
-    if (e != ESP_OK) { snprintf(why, wn, "nothing answers at 0x%02X on bus %u", addr, b); return ESP_ERR_NOT_FOUND; }
+    if (!occupied) { snprintf(why, wn, "nothing answers at 0x%02X on bus %u", addr, b); return ESP_ERR_NOT_FOUND; }
     if (!is_rbamp) { snprintf(why, wn, "the device at 0x%02X is not an rbAmp module", addr); return ESP_ERR_INVALID_RESPONSE; }
     uint8_t m = s_cfg.module_count;
     memset(&s_cfg.modules[m], 0, sizeof(s_cfg.modules[m]));
@@ -3908,7 +3921,7 @@ esp_err_t rbamp_bridge_i2c_set_addr(uint8_t m, uint8_t addr, char *why, size_t w
     rbamp_handle_t dev = s_dev[m];
     uint8_t uid0[12] = {0}, uid1[12] = {0};
     bus_take();
-    if (addr_answers_locked(b, addr) == ESP_OK) {
+    if (addr_occupied_locked(b, addr)) {
         bus_give(); snprintf(why, wn, "0x%02X is already taken on bus %u", addr, b); return ESP_ERR_INVALID_STATE;
     }
     esp_err_t e = rbamp_read_uid(dev, uid0);
@@ -4002,7 +4015,7 @@ esp_err_t rbamp_bridge_i2c_set_raw_addr(uint8_t b, uint8_t from, uint8_t to, cha
     uint8_t uid0[12] = {0}, uid1[12] = {0};
     bool ans = false;
     bus_take();
-    if (addr_answers_locked(b, to) == ESP_OK) {
+    if (addr_occupied_locked(b, to)) {
         bus_give(); snprintf(why, wn, "0x%02X is already taken on bus %u", to, b); return ESP_ERR_INVALID_STATE;
     }
     esp_err_t e = rbamp_new(s_bush[b], from, &h);
