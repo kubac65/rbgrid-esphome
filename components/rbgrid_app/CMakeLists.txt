@@ -11,9 +11,13 @@ idf_component_register(SRCS ${main_srcs}
                             esp_http_server
                             rbamp
                             esp_driver_i2c
+                            esp_driver_gpio
+                            esp_driver_uart
+                            esp_hw_support
                             app_update   # node OTA over ESP-NOW: the image waits in the passive app slot
                             mbedtls
                             esp_http_client   # node OTA: the hub downloads the node image from a URL
                             joltwallet__littlefs
+                            espressif__cjson
 
 )

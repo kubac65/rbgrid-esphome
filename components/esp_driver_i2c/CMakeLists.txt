@@ -8,7 +8,7 @@ idf_build_get_property(idf_path IDF_PATH)   # forward slashes (the env var has W
 set(idf_i2c "${idf_path}/components/esp_driver_i2c")
 set(rb_ver "${IDF_VERSION_MAJOR}.${IDF_VERSION_MINOR}")
 if(NOT EXISTS "${CMAKE_CURRENT_LIST_DIR}/v${rb_ver}/i2c_master.c")
-    message(FATAL_ERROR "esp_driver_i2c override: no patched i2c_master.c for ESP-IDF ${rb_ver} (have v5.4, v5.5). "
+    message(FATAL_ERROR "esp_driver_i2c override: no patched i2c_master.c for ESP-IDF ${rb_ver} (have v5.4, v5.5, v6.1). "
                         "Re-base the RBGRID PATCH set onto this IDF version first.")
 endif()
 
@@ -30,9 +30,17 @@ else()
     set(priv_requires esp_driver_gpio esp_pm esp_ringbuf)
 endif()
 
+# IDF 6 split the I2C HAL into its own component (esp_hal_i2c); earlier versions keep it in hal.
+if(EXISTS "${idf_path}/components/esp_hal_i2c")
+    set(requires esp_hal_i2c)
+else()
+    set(requires)
+endif()
+
 idf_component_register(SRCS ${srcs}
                     INCLUDE_DIRS "${idf_i2c}/include"
                     PRIV_INCLUDE_DIRS "${idf_i2c}"
+                    REQUIRES ${requires}
                     PRIV_REQUIRES "${priv_requires}"
                     LDFRAGMENTS "${idf_i2c}/linker.lf"
                     )

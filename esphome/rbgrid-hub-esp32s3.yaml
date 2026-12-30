@@ -15,28 +15,40 @@ esphome:
   devices:
     - id: rbgrid_point_1
       name: "${friendly_name} Point 1"
+      relation: via
     - id: rbgrid_point_2
       name: "${friendly_name} Point 2"
+      relation: via
     - id: rbgrid_point_3
       name: "${friendly_name} Point 3"
+      relation: via
     - id: rbgrid_point_4
       name: "${friendly_name} Point 4"
+      relation: via
     - id: rbgrid_point_5
       name: "${friendly_name} Point 5"
+      relation: via
     - id: rbgrid_point_6
       name: "${friendly_name} Point 6"
+      relation: via
     - id: rbgrid_point_7
       name: "${friendly_name} Point 7"
+      relation: via
     - id: rbgrid_point_8
       name: "${friendly_name} Point 8"
+      relation: via
     - id: rbgrid_point_9
       name: "${friendly_name} Point 9"
+      relation: via
     - id: rbgrid_point_10
       name: "${friendly_name} Point 10"
+      relation: via
     - id: rbgrid_point_11
       name: "${friendly_name} Point 11"
+      relation: via
     - id: rbgrid_point_12
       name: "${friendly_name} Point 12"
+      relation: via
 
 esp32:
   board: esp32-s3-devkitc-1

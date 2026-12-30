@@ -1,6 +1,6 @@
 dependencies:
   # LittleFS for the configuration and UI partitions.
-  joltwallet/littlefs: ==1.14.0
+  joltwallet/littlefs: ==1.23.4
   # mDNS discovery: rbgrid-<mac4>.local, _http._tcp + _rbgrid._tcp TXT{fw,api,https}, so apps find
   # the hub without a manual IP address.
   espressif/mdns: "^1.2.0"
@@ -9,3 +9,5 @@ dependencies:
   rbamp:
     git: https://github.com/rb-amp/rbamp-esp-idf.git
     version: v1.7.2
+  # cJSON: ESP-IDF 6 removed the built-in json component; the component-manager one keeps the same API.
+  espressif/cjson: "^1.7.19"

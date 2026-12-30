@@ -61,9 +61,10 @@ set(RBPOWER_SRCS
 # Component registration. The web server's development certificate is embedded only when the web server is built,
 # so a host build without it (ESPHome) doesn't carry it.
 # (REQUIRES can't depend on sdkconfig: it is resolved before the config is loaded. The certificate embed can.)
-set(RBPOWER_REQ driver esp_common log nvs_flash freertos esp_timer json esp_wifi esp_netif esp_http_server
-                esp_http_client esp_https_server esp_event mqtt esp_partition app_update mbedtls spi_flash
-                wear_levelling joltwallet__littlefs)
+set(RBPOWER_REQ driver esp_common log nvs_flash freertos esp_timer espressif__cjson esp_wifi esp_netif esp_http_server
+                esp_http_client esp_https_server esp_event esp_partition app_update mbedtls spi_flash
+                wear_levelling joltwallet__littlefs
+                esp_driver_gpio esp_driver_spi esp_hw_support esp_system esp_rom vfs)
 set(RBPOWER_EMBED)
 idf_component_register(
     SRCS ${RBPOWER_SRCS}

@@ -44,7 +44,11 @@
 #include "rbgrid_config_api.h"   /* live point registration on pairing */
 #include "rbjson.h"              /* rbgrid_ha_discovery_request */
 #include "esp_ota_ops.h"         /* node OTA: the hub keeps the node image in its own passive app slot */
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0)
+#include "psa/crypto.h"          /* Mbed TLS 4 (IDF 6): SHA-256 via PSA */
+#else
 #include "mbedtls/sha256.h"
+#endif
 #include "esp_http_client.h"      /* node OTA: the hub fetches the node image from a URL (HA, ESPHome: no upload path) */
 #include "esp_crt_bundle.h"
 #include "esp_heap_caps.h"
@@ -1756,7 +1760,11 @@ static struct {
     const esp_partition_t *part;
     uint32_t size, written, acked, id;
     uint8_t sha[32];
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0)
+    psa_hash_operation_t ctx;
+#else
     mbedtls_sha256_context ctx;
+#endif
     volatile uint32_t rx_next; volatile uint8_t rx_status; volatile bool rx_accept, rx_ack, rx_result;
     volatile uint8_t result; uint16_t fw_ver; char version[16];
     int64_t t_start, t_end; uint32_t resends, restarts;
@@ -1794,7 +1802,12 @@ static esp_err_t nota_prepare(const uint8_t mac[6], uint32_t size)
     if (esp_partition_erase_range(p, 0, (size + 4095) & ~4095u) != ESP_OK) return ESP_FAIL;
     memset(&s_nota, 0, sizeof(s_nota));
     memcpy(s_nota.mac, mac, 6); s_nota.part = p; s_nota.size = size; s_nota.st = NOTA_UPLOADING;
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0)
+    if (psa_crypto_init() != PSA_SUCCESS || psa_hash_setup(&s_nota.ctx, PSA_ALG_SHA_256) != PSA_SUCCESS)
+        return ESP_FAIL;
+#else
     mbedtls_sha256_init(&s_nota.ctx); mbedtls_sha256_starts(&s_nota.ctx, 0);
+#endif
     return ESP_OK;
 }
 esp_err_t esp_now_hub_node_ota_begin(const uint8_t mac[6], uint32_t size)
@@ -1807,7 +1820,11 @@ esp_err_t esp_now_hub_node_ota_write(const void *data, uint32_t len)
     if (s_nota.st != NOTA_UPLOADING || s_nota.written + len > s_nota.size) return ESP_ERR_INVALID_STATE;
     esp_err_t e = esp_partition_write(s_nota.part, s_nota.written, data, len);
     if (e != ESP_OK) { nota_fail("upload: flash write failed"); return e; }
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0)
+    psa_hash_update(&s_nota.ctx, data, len);
+#else
     mbedtls_sha256_update(&s_nota.ctx, data, len);
+#endif
     s_nota.written += len;
     return ESP_OK;
 }
@@ -1904,7 +1921,11 @@ esp_err_t esp_now_hub_node_ota_finish(void)
 {
     if (s_nota.st != NOTA_UPLOADING) return ESP_ERR_INVALID_STATE;
     if (s_nota.written != s_nota.size) { nota_fail("upload incomplete"); return ESP_ERR_INVALID_SIZE; }
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0)
+    { size_t hlen = 0; psa_hash_finish(&s_nota.ctx, s_nota.sha, 32, &hlen); psa_hash_abort(&s_nota.ctx); }
+#else
     mbedtls_sha256_finish(&s_nota.ctx, s_nota.sha); mbedtls_sha256_free(&s_nota.ctx);
+#endif
     if (s_nota.have_want && memcmp(s_nota.want, s_nota.sha, 32) != 0) {
         nota_fail("download: the image does not match the given sha256"); return ESP_ERR_INVALID_CRC;
     }

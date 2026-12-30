@@ -1,3 +1,6 @@
 description: RB-POWER detection library for ESP32
 version: 1.0.0
 # arduino-esp32 dependency REMOVED 2026-10-11 — rbpower is pure IDF (see main/idf_component.yml).
+dependencies:
+  # cJSON: ESP-IDF 6 removed the built-in json component; the component-manager one keeps the same API.
+  espressif/cjson: "^1.7.19"

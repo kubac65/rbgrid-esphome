@@ -40,7 +40,12 @@
 #include "esp_attr.h"
 #include "esp_timer.h"
 #include "esp_log.h"
+#include "esp_idf_version.h"
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0)
+#include "psa/crypto.h"          /* Mbed TLS 4 (IDF 6): SHA-256 via PSA */
+#else
 #include "mbedtls/sha256.h"
+#endif
 #include "cJSON.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -160,8 +165,14 @@ static void hex_of(const uint8_t *b, size_t n, char *out)
 }
 static void sha256_hex(const char *s, char out[65])
 {
-    uint8_t h[32];
+    uint8_t h[32] = {0};
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0)
+    size_t hlen = 0;
+    if (psa_crypto_init() == PSA_SUCCESS)
+        psa_hash_compute(PSA_ALG_SHA_256, (const uint8_t *)s, strlen(s), h, sizeof(h), &hlen);
+#else
     mbedtls_sha256((const unsigned char *)s, strlen(s), h, 0);
+#endif
     hex_of(h, 32, out);
 }
 static void rand_hex(char *out, size_t nbytes)
@@ -2567,7 +2578,16 @@ static void cfg_hash(const cJSON *cap, char out[17])
 {
     char *t = cJSON_PrintUnformatted(cap);
     uint8_t h[32] = {0};
-    if (t) { mbedtls_sha256((const unsigned char *)t, strlen(t), h, 0); free(t); }
+    if (t) {
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0)
+        size_t hlen = 0;
+        if (psa_crypto_init() == PSA_SUCCESS)
+            psa_hash_compute(PSA_ALG_SHA_256, (const uint8_t *)t, strlen(t), h, sizeof(h), &hlen);
+#else
+        mbedtls_sha256((const unsigned char *)t, strlen(t), h, 0);
+#endif
+        free(t);
+    }
     hex_of(h, 8, out);
 }
 static cJSON *ver_load(void)
@@ -5345,8 +5365,26 @@ static cJSON *t_get_analysis_playbook(const cJSON *a, rbllm_cx_t *cx)
 /* Manifest hash: sha256 over the tool names, scopes, schemas and playbooks (stable per firmware). */
 static void manifest_hash(char out[72])
 {
-    mbedtls_sha256_context c;
     uint8_t h[32];
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0)
+    psa_hash_operation_t c = PSA_HASH_OPERATION_INIT;
+    size_t hlen = 0;
+    psa_crypto_init();
+    psa_hash_setup(&c, PSA_ALG_SHA_256);
+    psa_hash_update(&c, (const uint8_t *)RBLLM_PROTO, strlen(RBLLM_PROTO));
+    for (size_t i = 0; i < N_TOOLS; i++) {
+        psa_hash_update(&c, (const uint8_t *)TOOLS[i].name, strlen(TOOLS[i].name));
+        psa_hash_update(&c, &TOOLS[i].scope, 1);
+        psa_hash_update(&c, (const uint8_t *)TOOLS[i].desc, strlen(TOOLS[i].desc));
+        psa_hash_update(&c, (const uint8_t *)TOOLS[i].input, strlen(TOOLS[i].input));
+        psa_hash_update(&c, (const uint8_t *)TOOLS[i].output, strlen(TOOLS[i].output));
+    }
+    for (size_t i = 0; i < sizeof(PLAYBOOKS) / sizeof(PLAYBOOKS[0]); i++)
+        psa_hash_update(&c, (const uint8_t *)PLAYBOOKS[i], strlen(PLAYBOOKS[i]));
+    psa_hash_finish(&c, h, sizeof(h), &hlen);
+    psa_hash_abort(&c);
+#else
+    mbedtls_sha256_context c;
     mbedtls_sha256_init(&c);
     mbedtls_sha256_starts(&c, 0);
     mbedtls_sha256_update(&c, (const unsigned char *)RBLLM_PROTO, strlen(RBLLM_PROTO));
@@ -5361,6 +5399,7 @@ static void manifest_hash(char out[72])
         mbedtls_sha256_update(&c, (const unsigned char *)PLAYBOOKS[i], strlen(PLAYBOOKS[i]));
     mbedtls_sha256_finish(&c, h);
     mbedtls_sha256_free(&c);
+#endif
     strcpy(out, "sha256:");
     hex_of(h, 32, out + 7);
 }

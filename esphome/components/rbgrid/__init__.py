@@ -293,6 +293,10 @@ async def to_code(config):
     for name in ("rbpower", "rbgrid_app", "esp_driver_i2c", "rbbench", "bench_kit"):
         if os.path.isdir(os.path.join(comps, name)):   # the release package carries no bench stubs
             esp32.add_idf_component(name=name, path=os.path.join(comps, name))
+    # ESP-IDF 6 removed the built-in json component; cJSON now comes from the component manager.
+    esp32.add_idf_component(name="espressif/cjson", ref="^1.7.19")
+    # LittleFS 1.23.4 fixes the GCC 15/picolibc build under ESP-IDF 6.1 (pinned by rbgrid_app too).
+    esp32.add_idf_component(name="joltwallet/littlefs", ref="1.23.4")
 
     # RBgrid interfaces off: ESPHome owns Wi-Fi, the API, OTA, mDNS and time.
     for key in ("RBGRID_IF_WIFI", "RBGRID_IF_HTTP", "RBGRID_IF_MQTT", "RBGRID_IF_MDNS", "RBGRID_IF_SNTP"):
@@ -334,6 +338,16 @@ async def to_code(config):
     # the core is tuned for
     esp32.add_idf_sdkconfig_option("CONFIG_I2C_ISR_IRAM_SAFE", True)
     esp32.add_idf_sdkconfig_option("CONFIG_RBAMP_I2C_TIMEOUT_MS", 30)
+    # ESP-NOW pairing keys: AES-CCM (PMK wrap) and Curve25519/X25519 (key exchange). ESPHome trims both
+    # from a build without TLS unless a component asks for them.
+    if hasattr(esp32, "require_mbedtls_tls_extras"):
+        esp32.require_mbedtls_tls_extras(("CONFIG_MBEDTLS_CCM_C",))
+    else:
+        esp32.add_idf_sdkconfig_option("CONFIG_MBEDTLS_CCM_C", True)
+    if hasattr(esp32, "require_mbedtls_curve25519"):
+        esp32.require_mbedtls_curve25519()
+    else:
+        esp32.add_idf_sdkconfig_option("CONFIG_MBEDTLS_ECP_DP_CURVE25519_ENABLED", True)
 
     var = cg.new_Pvariable(config[CONF_ID])
     await cg.register_component(var, config)

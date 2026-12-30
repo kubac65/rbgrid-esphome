@@ -909,29 +909,33 @@ void RBgridComponent::fill_reply(JsonObject root) {
 
 // One HA event "esphome.rbgrid_event" {kind, level, message}. Sent only while HA is connected (the device keeps the
 // line in its own event log either way).
+// API string fields are StringRef before ESPHome 2026.12 and ProgmemStringRef after; T(StringRef(...)) covers both.
+template<typename T> static inline void set_api_string(T &field, const char *value) {
+  field = T(StringRef(value));
+}
 void RBgridComponent::fire_event_(const char *msg, bool fail, uint32_t seq) {
 #ifdef USE_API
   if (api::global_api_server == nullptr || !api::global_api_server->is_connected()) return;
   api::HomeassistantActionRequest req;
-  req.service = StringRef("esphome.rbgrid_event");
+  set_api_string(req.service, "esphome.rbgrid_event");
   req.is_event = true;
   const char *kind = event_kind(msg, fail);
   req.data.init(4);
   auto &k = req.data.emplace_back();
-  k.key = StringRef("kind");
-  k.value = StringRef(kind);
+  set_api_string(k.key, "kind");
+  set_api_string(k.value, kind);
   auto &l = req.data.emplace_back();
-  l.key = StringRef("level");
+  set_api_string(l.key, "level");
   // a node the user disabled is not a failure; diag lines are detail
-  l.value = StringRef(!strcmp(kind, "node_disabled") ? "event" : fail ? "fail" : (!strcmp(kind, "diag") ? "debug" : "event"));
+  set_api_string(l.value, !strcmp(kind, "node_disabled") ? "event" : fail ? "fail" : (!strcmp(kind, "diag") ? "debug" : "event"));
   auto &m = req.data.emplace_back();
-  m.key = StringRef("message");
-  m.value = StringRef(msg);
+  set_api_string(m.key, "message");
+  set_api_string(m.value, msg);
   char seqs[12];
   snprintf(seqs, sizeof(seqs), "%lu", (unsigned long) seq);
   auto &q = req.data.emplace_back();
-  q.key = StringRef("seq");
-  q.value = StringRef(seqs);
+  set_api_string(q.key, "seq");
+  set_api_string(q.value, seqs);
   api::global_api_server->send_homeassistant_action(req);
 #endif
 }

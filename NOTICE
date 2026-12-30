@@ -3,7 +3,7 @@ Copyright (c) 2025-2026 Zhuhai RobotDyn Technology Co., Ltd. Licensed under the 
 
 This package includes or uses third-party software under its own license; those terms apply to those parts.
 
-1. components/esp_driver_i2c - modified copies of i2c_master.c from the ESP-IDF v5.4.1 and v5.5.1 I2C driver
+1. components/esp_driver_i2c - modified copies of i2c_master.c from the ESP-IDF v5.4.1, v5.5.1 and v6.1.1 I2C driver
    (the other driver files are used from ESP-IDF unchanged), Copyright (c) Espressif Systems (Shanghai) CO LTD.
    License: Apache License 2.0 (http://www.apache.org/licenses/LICENSE-2.0).
    Modifications: bounded post-NACK bus wait, ISR guard on non-READ operations, timeout status ordering,
@@ -19,3 +19,6 @@ This package includes or uses third-party software under its own license; those 
 
 5. rbamp (rbamp-esp-idf metering module client, managed component) - MIT License,
    Copyright (c) 2025 rbAmp Contributors.
+
+6. espressif/cjson (managed component, used on ESP-IDF 6+, where the framework no longer bundles cJSON) -
+   MIT License, Copyright (c) 2009-2017 Dave Gamble and cJSON contributors.
